@@ -93,13 +93,13 @@ confused.
 - `src/runner.ts` — the calibration runner: 3 runs per example, agreement
   report, optional `--write-calibration`.
 - `src/env.ts` — minimal `.env` loader (no dependency).
-- `data/examples.json` — 14 labelled pass/fail examples for the invented
+- `data/examples.json` — 17 labelled pass/fail examples for the invented
   string-utils domain. Each has an id, the target function, the intended
   behavior (the "what"), the generated test, the expected verdict, and a
   note on why.
 - `prompts/judge-prompt.md` — the versioned judge system prompt and rubric.
-- `docs/calibration.md` — the calibration report. Its results section is a
-  placeholder until a real run fills it in.
+- `docs/calibration.md` — the calibration report: the latest run's results,
+  plus a log of what changed in each iteration.
 - `results/latest-run.json` — written by each run (gitignored).
 
 ## How to run it
@@ -135,10 +135,8 @@ example a missing API key.
 
 ## Next steps (deliberately left open)
 
-- Run a real calibration against a live model and fill in
-  `docs/calibration.md`. The results section is a placeholder until then.
-- Grow the dataset: add examples for the failure modes above, especially
-  position bias (deciding assertion last) and near-miss wording.
+- Grow the dataset: add near-miss wording examples, where the test is
+  almost right but misses one clause of the intent.
 - Try a second judge model and compare agreement rates; the harness is
   model-agnostic by design.
 - Add a fallback provider (the design this was adapted from used one) so a

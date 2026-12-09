@@ -61,8 +61,3 @@ Start empty; fill it in as real runs happen._
 
 None. Every example gave the expected verdict on every run.
 <!-- CALIBRATION RESULTS:END -->
-
-## Final agreement rate
-
-_To be filled in after a real run: example-level agreement (examples stable
-3/3) and run-level agreement (correct verdicts out of total runs)._

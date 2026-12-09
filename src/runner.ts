@@ -143,7 +143,7 @@ function buildCalibrationMarkdown(report: RunReport): string {
   for (const r of report.results) {
     lines.push(
       `| ${r.id} | ${r.expected} | ${r.verdicts.join(', ')} | ` +
-        `${r.stable ? 'yes' : 'NO'} |`,
+        `${r.stable ? 'YES' : 'NO'} |`,
     );
   }
   lines.push('');
