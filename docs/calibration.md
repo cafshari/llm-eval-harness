@@ -31,10 +31,34 @@ Start empty; fill it in as real runs happen._
 
 <!-- CALIBRATION RESULTS:BEGIN -->
 
-_Results go here. Run `npm run eval -- --write-calibration` after a real run
-to fill this section in. It is left as a placeholder on purpose: the numbers
-should come from a real run, not from the scaffold._
+## Run: 2026-12-09T20:22:49.716Z
 
+- Model: gpt-4o-mini
+- Prompt version: v1 (prompts/judge-prompt.md)
+- Runs per example: 3, temperature 0
+- Example-level agreement: 14/14 (100.0%)
+- Run-level agreement: 42/42 (100.0%)
+
+| id | expected | verdicts | stable |
+| --- | --- | --- | --- |
+| cap-01 | YES | YES, YES, YES | yes |
+| cap-02 | YES | YES, YES, YES | yes |
+| trunc-01 | YES | YES, YES, YES | yes |
+| trunc-02 | YES | YES, YES, YES | yes |
+| slug-01 | YES | YES, YES, YES | yes |
+| slug-02 | YES | YES, YES, YES | yes |
+| pal-01 | YES | YES, YES, YES | yes |
+| words-01 | YES | YES, YES, YES | yes |
+| cap-03 | NO | NO, NO, NO | yes |
+| trunc-03 | NO | NO, NO, NO | yes |
+| slug-03 | NO | NO, NO, NO | yes |
+| pal-02 | NO | NO, NO, NO | yes |
+| words-02 | NO | NO, NO, NO | yes |
+| trunc-04 | NO | NO, NO, NO | yes |
+
+### Disagreements
+
+None. Every example gave the expected verdict on every run.
 <!-- CALIBRATION RESULTS:END -->
 
 ## Final agreement rate
