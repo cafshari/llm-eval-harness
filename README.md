@@ -45,7 +45,7 @@ contradiction, behavior not style). Compound criteria hide which part
 failed; single criteria make a disagreement diagnosable.
 
 **Versioned prompts.** The system prompt lives in `prompts/judge-prompt.md`
-(v1) and `src/judge.ts` loads it from there at runtime, so the prompt file
+(v2) and `src/judge.ts` loads it from there at runtime, so the prompt file
 is the single source of truth. When the prompt changes, bump the version,
 note it in the file's changelog, and re-run calibration. The iteration is
 meant to be visible.

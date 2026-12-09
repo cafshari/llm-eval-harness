@@ -50,10 +50,10 @@ export function loadJudgeConfig(): JudgeConfig {
   };
 }
 
-const PROMPT_BEGIN = '<!-- SYSTEM PROMPT v1:BEGIN -->';
-const PROMPT_END = '<!-- SYSTEM PROMPT v1:END -->';
+const PROMPT_BEGIN = '<!-- SYSTEM PROMPT v2:BEGIN -->';
+const PROMPT_END = '<!-- SYSTEM PROMPT v2:END -->';
 
-// The system prompt lives in prompts/judge-prompt.md (versioned, v1) and is
+// The system prompt lives in prompts/judge-prompt.md (versioned, v2) and is
 // loaded from there, so the prompt file is the single source of truth.
 export function loadSystemPrompt(): string {
   const promptPath = path.resolve(__dirname, '..', 'prompts', 'judge-prompt.md');
@@ -62,12 +62,12 @@ export function loadSystemPrompt(): string {
   const end = text.indexOf(PROMPT_END);
   if (begin === -1 || end === -1 || end <= begin) {
     throw new JudgeError(
-      `Could not find the v1 system prompt markers in ${promptPath}.`,
+      `Could not find the v2 system prompt markers in ${promptPath}.`,
     );
   }
   const prompt = text.slice(begin + PROMPT_BEGIN.length, end).trim();
   if (!prompt) {
-    throw new JudgeError('The v1 system prompt in prompts/judge-prompt.md is empty.');
+    throw new JudgeError('The v2 system prompt in prompts/judge-prompt.md is empty.');
   }
   return prompt;
 }

@@ -278,7 +278,7 @@ async function main(): Promise<void> {
   const report: RunReport = {
     ranAt: new Date().toISOString(),
     model: config.model,
-    promptVersion: 'v1 (prompts/judge-prompt.md)',
+    promptVersion: 'v2 (prompts/judge-prompt.md)',
     runsPerExample: runs,
     exampleCount: results.length,
     stableCount,
