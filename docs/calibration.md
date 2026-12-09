@@ -1,7 +1,8 @@
 # Calibration report
 
 Calibration is the proof the judge prompt behaves. Every labelled example in
-`data/examples.json` is run 3 times at temperature 0. A pass example must get
+`data/examples.json` is run several times at temperature 0 (3 by default;
+the report below states the actual count for that run). A pass example must get
 YES every time; a fail example must never get YES. If any example is unstable
 or wrong, the calibration fails.
 
