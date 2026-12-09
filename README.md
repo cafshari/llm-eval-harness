@@ -1,0 +1,143 @@
+# LLM-as-judge eval harness
+
+A small eval harness for a test-generation agent. It answers one question:
+**do the tests an AI agent generated actually assert the behavior they were
+supposed to?** A second model (the judge) reads the intended behavior and the
+generated test and gives a strict YES or NO verdict on meaning, not exact
+wording.
+
+This is a portfolio piece and a learning project, not production code. The
+judge design is adapted from an illustrative example written to match a
+general approach (strict YES/NO verdict, temperature 0, timeout, one retry);
+it is not any employer's code, and it contains no employer data or product
+names. The example domain is an invented string-utils library
+(`capitalize`, `truncate`, `slugify`, `isPalindrome`, `countWords`).
+
+## Design decisions
+
+**Judge by meaning, not wording.** A test that asserts the right behavior in
+different words still passes. Exact-match checking would fail correct tests
+for cosmetic differences, which is exactly the failure mode this harness
+exists to avoid.
+
+**Binary verdicts.** The judge replies YES or NO on the first line. A 1-5
+scale looks more informative but invites hedging and makes pass/fail
+thresholds arbitrary. Binary keeps the rubric honest: either every clause of
+the intent is covered by the assertions, or it is not.
+
+**Cheap structural checks first.** Before the judge is ever called, the
+runner checks the generated test deterministically: it must be non-empty, it
+must contain an assertion (`expect(...)` or `assert(...)`), and it must
+reference the function under test. A test that never asserts anything is a NO
+without spending an API call. This is also a guard against verbosity bias: a
+long, confident-looking test with no assertion fails here no matter how
+polished it reads.
+
+**Temperature 0, three runs per example.** Temperature 0 is nearly
+deterministic, not perfectly deterministic, so one run proves nothing. Each
+labelled example is judged three times. A pass example must get YES every
+time; a fail example must never get YES. If any example flips between runs,
+the prompt is not stable enough to trust.
+
+**One criterion per rubric check.** The rubric in
+`prompts/judge-prompt.md` is three binary checks (coverage, no
+contradiction, behavior not style). Compound criteria hide which part
+failed; single criteria make a disagreement diagnosable.
+
+**Versioned prompts.** The system prompt lives in `prompts/judge-prompt.md`
+(v1) and `src/judge.ts` loads it from there at runtime, so the prompt file
+is the single source of truth. When the prompt changes, bump the version,
+note it in the file's changelog, and re-run calibration. The iteration is
+meant to be visible.
+
+**Fix the prompt or the example, never the judge output.** When calibration
+fails, the failure is information: either the prompt is ambiguous or the
+example is wrong. Editing a verdict to make the numbers look good would
+defeat the point of the eval.
+
+**API key only from the environment.** The key comes from `OPENAI_API_KEY`
+(loaded from `.env` for local runs, or from CI secrets). It is never
+hardcoded and never committed. The base URL and model are also configurable
+(`OPENAI_BASE_URL`, `OPENAI_MODEL`), so the same harness can point at any
+OpenAI-compatible endpoint.
+
+**Timeout and one retry.** Each judge call has a 20-second timeout
+(`JUDGE_TIMEOUT_MS`) and one retry. If both attempts fail, the error
+surfaces as a judge infrastructure failure, not as a NO verdict. A verdict
+and an infrastructure failure are different things and must never be
+confused.
+
+## Failure modes this guards against
+
+- **Verbosity bias.** Longer, more detailed tests can look more correct.
+  Mitigation: structural checks first (an assertion is required regardless
+  of length), and the rubric judges what is asserted, not how much is
+  written.
+- **Position bias.** A judge can favor the first or last assertion it reads.
+  Mitigation: the rubric states the verdict must be the same if the
+  assertions are reordered, and the dataset includes examples where the
+  deciding assertion is not first.
+- **Sensitivity to small wording changes.** A prompt that flips on a comma
+  is not a prompt to trust. Mitigation: the three-run calibration is the
+  tripwire. If a wording change flips verdicts, the calibration fails and
+  the prompt gets fixed.
+
+## Repo layout
+
+- `src/judge.ts` — the judge helper (chat-completions call, timeout, one
+  retry, YES/NO parsing) and `assertMeaning` for use as a test gate.
+- `src/structural.ts` — cheap deterministic checks run before the judge.
+- `src/runner.ts` — the calibration runner: 3 runs per example, agreement
+  report, optional `--write-calibration`.
+- `src/env.ts` — minimal `.env` loader (no dependency).
+- `data/examples.json` — 14 labelled pass/fail examples for the invented
+  string-utils domain. Each has an id, the target function, the intended
+  behavior (the "what"), the generated test, the expected verdict, and a
+  note on why.
+- `prompts/judge-prompt.md` — the versioned judge system prompt and rubric.
+- `docs/calibration.md` — the calibration report. Its results section is a
+  placeholder until a real run fills it in.
+- `results/latest-run.json` — written by each run (gitignored).
+
+## How to run it
+
+```bash
+cp .env.example .env   # add your OPENAI_API_KEY
+npm install
+npm run typecheck      # tsc --noEmit
+npm run eval           # full calibration run (3 runs per example)
+```
+
+Other useful commands:
+
+```bash
+npm run eval -- --structural-only     # no API calls, checks the plumbing
+npm run eval -- --runs 5              # five runs per example
+npm run eval -- --write-calibration   # also fill in docs/calibration.md
+```
+
+The runner exits 0 when every example is stable (expected verdict 3/3) and
+1 when calibration fails. It exits 2 on judge infrastructure errors, for
+example a missing API key.
+
+## How to calibrate
+
+1. Run `npm run eval`. Read the per-example table and the agreement rates.
+2. For each unstable or wrong example, decide: is the prompt ambiguous, or
+   is the example wrong? Fix one of them.
+3. If you changed the prompt, bump its version in `prompts/judge-prompt.md`
+   and note the change.
+4. Re-run with `--write-calibration` and record the iteration in
+   `docs/calibration.md` under "What changed".
+
+## Next steps (deliberately left open)
+
+- Run a real calibration against a live model and fill in
+  `docs/calibration.md`. The results section is a placeholder until then.
+- Grow the dataset: add examples for the failure modes above, especially
+  position bias (deciding assertion last) and near-miss wording.
+- Try a second judge model and compare agreement rates; the harness is
+  model-agnostic by design.
+- Add a fallback provider (the design this was adapted from used one) so a
+  single provider outage is an infrastructure note, not a failed run.
+- Wire the runner into CI so the calibration runs on every prompt change.
