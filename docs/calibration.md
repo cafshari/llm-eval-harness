@@ -25,16 +25,17 @@ and, with `--write-calibration`, fills in the results section below.
 _Record each iteration here: date, prompt version, what was changed and why.
 Start empty; fill it in as real runs happen._
 
-- (no iterations yet)
+- 2026-12-09: first real calibration, prompt v1, 14/14 examples stable 3/3, no changes needed.
+- 2026-12-09: prompt v2, removed output-format check from rubric; version now derived from the prompt file; 14/14 stable, no behavior change.
 
 ## Results
 
 <!-- CALIBRATION RESULTS:BEGIN -->
 
-## Run: 2026-12-09T20:22:49.716Z
+## Run: 2026-12-09T21:14:54.347Z
 
 - Model: gpt-4o-mini
-- Prompt version: v1 (prompts/judge-prompt.md)
+- Prompt version: v2 (prompts/judge-prompt.md)
 - Runs per example: 3, temperature 0
 - Example-level agreement: 14/14 (100.0%)
 - Run-level agreement: 42/42 (100.0%)
