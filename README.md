@@ -48,7 +48,10 @@ failed; single criteria make a disagreement diagnosable.
 (v2) and `src/judge.ts` loads it from there at runtime, so the prompt file
 is the single source of truth. When the prompt changes, bump the version,
 note it in the file's changelog, and re-run calibration. The iteration is
-meant to be visible.
+meant to be visible. The runner reads the version from the file's title
+line, so the calibration report always names the prompt that actually ran,
+and the loader accepts any version's markers as long as they match the
+title.
 
 **Fix the prompt or the example, never the judge output.** When calibration
 fails, the failure is information: either the prompt is ambiguous or the

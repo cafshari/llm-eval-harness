@@ -50,24 +50,54 @@ export function loadJudgeConfig(): JudgeConfig {
   };
 }
 
-const PROMPT_BEGIN = '<!-- SYSTEM PROMPT v2:BEGIN -->';
-const PROMPT_END = '<!-- SYSTEM PROMPT v2:END -->';
+const PROMPT_PATH = path.resolve(
+  __dirname,
+  '..',
+  'prompts',
+  'judge-prompt.md',
+);
 
-// The system prompt lives in prompts/judge-prompt.md (versioned, v2) and is
-// loaded from there, so the prompt file is the single source of truth.
-export function loadSystemPrompt(): string {
-  const promptPath = path.resolve(__dirname, '..', 'prompts', 'judge-prompt.md');
-  const text = fs.readFileSync(promptPath, 'utf8');
-  const begin = text.indexOf(PROMPT_BEGIN);
-  const end = text.indexOf(PROMPT_END);
-  if (begin === -1 || end === -1 || end <= begin) {
+// The prompt file is the single source of truth for the version: it comes
+// from the "# Judge prompt, vN" title line. The loader and the calibration
+// report both read it from there, so a version bump never needs a code
+// change and the report can never disagree with what actually ran.
+export function loadPromptVersion(): string {
+  const text = fs.readFileSync(PROMPT_PATH, 'utf8');
+  const match = text.match(/^# Judge prompt, (v\d+)\s*$/m);
+  if (!match) {
     throw new JudgeError(
-      `Could not find the v2 system prompt markers in ${promptPath}.`,
+      `Could not find a "# Judge prompt, vN" title in ${PROMPT_PATH}.`,
     );
   }
-  const prompt = text.slice(begin + PROMPT_BEGIN.length, end).trim();
+  return match[1];
+}
+
+const PROMPT_BEGIN_RE = /<!-- SYSTEM PROMPT (v\d+):BEGIN -->/;
+const PROMPT_END_RE = /<!-- SYSTEM PROMPT (v\d+):END -->/;
+
+// The system prompt lives in prompts/judge-prompt.md and is loaded from
+// there, so the prompt file is the single source of truth.
+export function loadSystemPrompt(): string {
+  const text = fs.readFileSync(PROMPT_PATH, 'utf8');
+  const version = loadPromptVersion();
+  const begin = text.match(PROMPT_BEGIN_RE);
+  const end = text.match(PROMPT_END_RE);
+  if (
+    !begin ||
+    !end ||
+    begin.index === undefined ||
+    end.index === undefined ||
+    end.index <= begin.index ||
+    begin[1] !== version ||
+    end[1] !== version
+  ) {
+    throw new JudgeError(
+      `System prompt markers in ${PROMPT_PATH} do not match prompt version ${version}.`,
+    );
+  }
+  const prompt = text.slice(begin.index + begin[0].length, end.index).trim();
   if (!prompt) {
-    throw new JudgeError('The v2 system prompt in prompts/judge-prompt.md is empty.');
+    throw new JudgeError(`The system prompt in ${PROMPT_PATH} is empty.`);
   }
   return prompt;
 }
