@@ -9,10 +9,9 @@
 // approving an inadequate test (false accept) is worse for a test-generation
 // gate than rejecting an adequate one (false reject).
 //
-// Metrics are computed over the pipeline's final verdicts (judge verdicts,
-// plus NO from the structural short-circuit). A rate is null when its
-// denominator is zero, so a dataset with no expected NO, for example, reports
-// no false acceptance rate instead of a misleading number.
+// Pipeline metrics include LLM verdicts and structural rejections. Judge
+// metrics include only examples that actually reached the LLM. A rate is null
+// when its denominator is zero rather than reporting a misleading 0%.
 
 import type { Verdict } from './judge';
 
@@ -65,4 +64,34 @@ export function computeMetrics(
 
 export function formatRate(rate: number | null): string {
   return rate === null ? 'n/a' : `${(rate * 100).toFixed(1)}%`;
+}
+
+
+export interface EvaluationResult {
+  expected: Verdict;
+  verdicts: Verdict[];
+  structuralFailed: boolean;
+}
+
+export interface EvaluationMetrics {
+  pipelineMetrics: JudgeMetrics;
+  judgeMetrics: JudgeMetrics;
+}
+
+export function computeEvaluationMetrics(
+  results: EvaluationResult[],
+): EvaluationMetrics {
+  const pipelinePairs = results.flatMap((result) =>
+    result.verdicts.map((verdict) => ({ expected: result.expected, verdict })),
+  );
+  const judgePairs = results
+    .filter((result) => !result.structuralFailed)
+    .flatMap((result) =>
+      result.verdicts.map((verdict) => ({ expected: result.expected, verdict })),
+    );
+
+  return {
+    pipelineMetrics: computeMetrics(pipelinePairs),
+    judgeMetrics: computeMetrics(judgePairs),
+  };
 }
