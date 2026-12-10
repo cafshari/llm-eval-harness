@@ -414,7 +414,6 @@ function printReportSummary(report: RunReport): void {
         `TN ${m.trueNegatives}, FN ${m.falseNegatives}; n=${m.total})`,
     );
   }
-  );
 }
 
 function writeReportJson(report: RunReport, fileName: string): void {
