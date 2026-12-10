@@ -7,8 +7,7 @@
 // employer's production code.
 //
 // The judge answers one question: does the candidate test's assertions match
-// the intended behavior, by meaning, not by exact wording? Anything other
-// than YES on the first line of the reply counts as NO.
+// the intended behavior, by meaning, not by exact wording? Non-binary replies are recorded as invalid (null), not semantic rejections.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -176,12 +175,12 @@ async function callWithOneRetry(
 }
 
 export interface JudgeResult {
-  verdict: Verdict;
+  verdict: Verdict | null;
   raw: string;
 }
 
 // Ask the judge whether the candidate test's assertions convey the intent.
-// Returns YES only when the first line of the reply is exactly YES.
+// Accepts a YES/NO first line (case-insensitive); otherwise records null.
 export async function judgeMeaning(
   intent: string,
   candidate: string,
@@ -205,7 +204,7 @@ export async function judgeMeaning(
 
   const reply = await callWithOneRetry(config, messages);
   const firstLine = reply.split('\n')[0].trim().toUpperCase();
-  return { verdict: firstLine === 'YES' ? 'YES' : 'NO', raw: reply };
+  return { verdict: firstLine === 'YES' || firstLine === 'NO' ? firstLine : null, raw: reply };
 }
 
 // Assertion form: anything other than YES fails. Used by tests that treat the

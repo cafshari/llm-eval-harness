@@ -9,7 +9,12 @@ YES every time; a fail example must never get YES. If any example is unstable
 or wrong, the calibration fails. The report also shows precision, recall, and
 false acceptance/rejection rates, which split agreement by failure direction.
 Pipeline metrics include structural rejections; LLM judge metrics include only
-examples that passed structural checks and were actually sent to the model.
+valid replies for examples that passed structural checks and reached the model.
+Confusion metrics count repeated runs, not independent examples. Current reports
+separate all-runs label agreement from judge repeatability (identical valid
+verdicts regardless of label), and count invalid replies separately. Invalid
+replies fail closed in the pipeline but are excluded from judge confusion counts.
+The historical v2 results below retain their original reporting format.
 
 When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
 version) or fix the example (`data/examples.json`), never the judge output.

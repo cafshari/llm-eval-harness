@@ -39,7 +39,7 @@ import {
   type JudgeConfig,
   type Verdict,
 } from './judge';
-import { computeEvaluationMetrics, formatRate, type JudgeMetrics } from './metrics';
+import { computeEvaluationMetrics, formatRate, isRepeatable, type JudgeMetrics } from './metrics';
 import { checkGeneratedTest } from './structural';
 
 interface Example {
@@ -54,10 +54,12 @@ interface Example {
 interface ExampleResult {
   id: string;
   expected: Verdict;
-  verdicts: Verdict[];
+  verdicts: (Verdict | null)[];
+  rawResponses: string[];
   structuralFailed: boolean;
   failedChecks: string[];
-  stable: boolean;
+  allRunsAgree: boolean;
+  repeatable: boolean;
   note: string;
 }
 
@@ -69,7 +71,10 @@ interface RunReport {
   promptVersion: string;
   runsPerExample: number;
   exampleCount: number;
-  stableCount: number;
+  agreementCount: number;
+  judgeExampleCount: number;
+  repeatableCount: number;
+  invalidResponses: number;
   exampleAgreement: number;
   totalRuns: number;
   correctRuns: number;
@@ -152,7 +157,7 @@ function buildReport(
   runs: number,
   config: JudgeConfig,
 ): RunReport {
-  const stableCount = results.filter((r) => r.stable).length;
+  const agreementCount = results.filter((r) => r.allRunsAgree).length;
   const totalRuns = results.length * runs;
   const correctRuns = results.reduce(
     (sum, r) => sum + r.verdicts.filter((v) => v === r.expected).length,
@@ -167,8 +172,11 @@ function buildReport(
     promptVersion: `${loadPromptVersion()} (prompts/judge-prompt.md)`,
     runsPerExample: runs,
     exampleCount: results.length,
-    stableCount,
-    exampleAgreement: results.length ? stableCount / results.length : 0,
+    agreementCount,
+    judgeExampleCount: results.filter((r) => !r.structuralFailed).length,
+    repeatableCount: results.filter((r) => !r.structuralFailed && r.repeatable).length,
+    invalidResponses: results.reduce((n, r) => n + r.verdicts.filter((v) => v === null).length, 0),
+    exampleAgreement: results.length ? agreementCount / results.length : 0,
     totalRuns,
     correctRuns,
     runAgreement: totalRuns ? correctRuns / totalRuns : 0,
@@ -203,15 +211,18 @@ export function buildCalibrationMarkdown(report: RunReport): string {
   lines.push(`- Prompt version: ${report.promptVersion}`);
   lines.push(`- Runs per example: ${report.runsPerExample}, temperature 0`);
   lines.push(
-    `- Example-level agreement: ${report.stableCount}/${report.exampleCount} ` +
+    `- Examples agreeing on every run: ${report.agreementCount}/${report.exampleCount} ` +
       `(${(report.exampleAgreement * 100).toFixed(1)}%)`,
   );
   lines.push(
     `- Run-level agreement: ${report.correctRuns}/${report.totalRuns} ` +
       `(${(report.runAgreement * 100).toFixed(1)}%)`,
   );
-  appendMetrics(lines, 'End-to-end pipeline metrics (structural + LLM)', pipeline);
-  appendMetrics(lines, 'LLM judge metrics (LLM-evaluated examples only)', judge);
+  lines.push(`- ${repeatabilitySummary(report)}`);
+  lines.push(`- Invalid judge responses: ${report.invalidResponses}`);
+  lines.push('Counts below are repeated run outcomes, not independent examples. Invalid replies are rejected by the pipeline and excluded from judge confusion metrics; they never count as agreement.');
+  appendMetrics(lines, 'Run-level pipeline metrics (structural + LLM, invalid replies rejected)', pipeline);
+  appendMetrics(lines, 'Run-level LLM judge metrics (valid replies only)', judge);
   lines.push(
     'Pipeline metrics include structural rejections as NO. Judge metrics exclude ' +
       'those examples because the LLM did not evaluate them. N/A means no ' +
@@ -219,24 +230,24 @@ export function buildCalibrationMarkdown(report: RunReport): string {
       'with labels is not proof of accuracy.',
   );
   lines.push('');
-  lines.push('| id | expected | verdicts | stable |');
-  lines.push('| --- | --- | --- | --- |');
+  lines.push('| id | expected | verdicts | all runs agree | judge repeatable |');
+  lines.push('| --- | --- | --- | --- | --- |');
   for (const r of report.results) {
     lines.push(
-      `| ${r.id} | ${r.expected} | ${r.verdicts.join(', ')} | ` +
-        `${r.stable ? 'YES' : 'NO'} |`,
+      `| ${r.id} | ${r.expected} | ${r.verdicts.map((v) => v ?? 'INVALID').join(', ')} | ` +
+        `${r.allRunsAgree ? 'YES' : 'NO'} | ${r.structuralFailed || report.runsPerExample < 2 ? 'n/a' : r.repeatable ? 'YES' : 'NO'} |`,
     );
   }
   lines.push('');
-  const unstable = report.results.filter((r) => !r.stable);
+  const disagreements = report.results.filter((r) => !r.allRunsAgree);
   lines.push('### Disagreements');
   lines.push('');
-  if (unstable.length === 0) {
+  if (disagreements.length === 0) {
     lines.push('None. Every example gave the expected verdict on every run.');
   } else {
-    for (const r of unstable) {
+    for (const r of disagreements) {
       lines.push(
-        `- ${r.id}: expected ${r.expected} every time, got ${r.verdicts.join(', ')}. ` +
+        `- ${r.id}: expected ${r.expected} every time, got ${r.verdicts.map((v) => v ?? 'INVALID').join(', ')}. ` +
           `${r.note}` +
           (r.structuralFailed
             ? ` Structural check failed: ${r.failedChecks.join('; ')}.`
@@ -340,7 +351,7 @@ function runStructuralOnly(
   return passed === examples.length;
 }
 
-async function runDataset(
+export async function runDataset(
   examples: Example[],
   runs: number,
   config: JudgeConfig,
@@ -351,49 +362,63 @@ async function runDataset(
   const results: ExampleResult[] = [];
   for (const example of examples) {
     const structural = checkGeneratedTest(example.generatedTest, example.target);
-    const verdicts: Verdict[] = [];
+    const verdicts: (Verdict | null)[] = [];
+    const rawResponses: string[] = [];
     if (!structural.passed) {
       // A structural failure is a NO without calling the judge.
       for (let i = 0; i < runs; i++) verdicts.push('NO');
     } else {
       for (let i = 0; i < runs; i++) {
-        const { verdict } = await judgeMeaning(
+        const { verdict, raw } = await judgeMeaning(
           example.intent,
           example.generatedTest,
           config,
           systemPrompt,
         );
         verdicts.push(verdict);
+        rawResponses.push(raw);
       }
     }
 
-    const stable = verdicts.every((v) => v === example.expectedVerdict);
+    const allRunsAgree = verdicts.every((v) => v === example.expectedVerdict);
     results.push({
       id: example.id,
       expected: example.expectedVerdict,
       verdicts,
       structuralFailed: !structural.passed,
       failedChecks: structural.failedChecks,
-      stable,
+      allRunsAgree,
+      repeatable: isRepeatable(verdicts),
+      rawResponses,
       note: example.note,
     });
 
     const tag = structural.passed ? '' : ' (structural fail)';
     console.log(
       `${example.id} | expected ${example.expectedVerdict} | ` +
-        `${verdicts.join(', ')} | ${stable ? 'stable' : 'UNSTABLE'}${tag}`,
+        `${verdicts.map((v) => v ?? 'INVALID').join(', ')} | ${allRunsAgree ? 'all runs agree' : 'DISAGREEMENT'}${tag}`,
     );
   }
   return buildReport(label, dataPath, results, runs, config);
 }
 
+function repeatabilitySummary(report: RunReport): string {
+  if (report.runsPerExample < 2) {
+    return 'Judge repeatability: n/a; one run does not establish repeatability.';
+  }
+  return `Judge repeatability: ${report.repeatableCount}/${report.judgeExampleCount} examples (` +
+    `${formatRate(report.judgeExampleCount ? report.repeatableCount / report.judgeExampleCount : null)}); requires identical valid verdicts on every run.`;
+}
+
 function printReportSummary(report: RunReport): void {
+  console.log(repeatabilitySummary(report));
+  console.log(`Invalid judge responses: ${report.invalidResponses}. Confusion counts are run outcomes, not independent examples; pipeline rejects invalid replies, judge metrics exclude them.`);
   const prefix = report.label === 'held-out' ? 'Held-out' : 'Calibration';
   const pipeline = report.pipelineMetrics;
   const judge = report.judgeMetrics;
   console.log('');
   console.log(
-    `${prefix} example-level agreement: ${report.stableCount}/${report.exampleCount} ` +
+    `${prefix} examples agreeing on every run: ${report.agreementCount}/${report.exampleCount} ` +
       `(${(report.exampleAgreement * 100).toFixed(1)}%)`,
   );
   console.log(
@@ -401,8 +426,8 @@ function printReportSummary(report: RunReport): void {
       `(${(report.runAgreement * 100).toFixed(1)}%)`,
   );
   for (const [label, m] of [
-    ['pipeline', pipeline],
-    ['LLM judge', judge],
+    ['run-level pipeline', pipeline],
+    ['run-level LLM judge (valid replies only)', judge],
   ] as const) {
     console.log(
       `${prefix} ${label} metrics: precision ${formatRate(m.precision)}, ` +
@@ -426,16 +451,16 @@ function writeReportJson(report: RunReport, fileName: string): void {
 
 function printFailures(
   heading: string,
-  unstable: ExampleResult[],
+  disagreements: ExampleResult[],
   fixLine: string,
 ): void {
   console.log('');
   console.log(
-    `${heading}: ${unstable.length} example(s) gave an unstable or wrong verdict:`,
+    `${heading}: ${disagreements.length} example(s) gave an invalid or disagreeing verdict:`,
   );
-  for (const r of unstable) {
+  for (const r of disagreements) {
     console.log(
-      `- ${r.id}: expected ${r.expected} every time, got ${r.verdicts.join(', ')}.`,
+      `- ${r.id}: expected ${r.expected} every time, got ${r.verdicts.map((v) => v ?? 'INVALID').join(', ')}.`,
     );
   }
   console.log(fixLine);
@@ -518,11 +543,11 @@ async function main(): Promise<void> {
     writeCalibration(report, null);
   }
 
-  const unstable = report.results.filter((r) => !r.stable);
-  if (unstable.length > 0) {
+  const disagreements = report.results.filter((r) => !r.allRunsAgree);
+  if (disagreements.length > 0) {
     printFailures(
       'Calibration failed',
-      unstable,
+      disagreements,
       'Fix the prompt or the example, not the judge output, then re-run.',
     );
     process.exit(1);
@@ -543,11 +568,11 @@ async function main(): Promise<void> {
     if (shouldWriteCalibration) {
       writeCalibration(report, heldoutReport);
     }
-    const heldoutUnstable = heldoutReport.results.filter((r) => !r.stable);
-    if (heldoutUnstable.length > 0) {
+    const heldoutDisagreements = heldoutReport.results.filter((r) => !r.allRunsAgree);
+    if (heldoutDisagreements.length > 0) {
       printFailures(
         'Held-out check failed',
-        heldoutUnstable,
+        heldoutDisagreements,
         'Check the label first: a held-out failure can mean the label is ' +
           'wrong. If the prompt is genuinely at fault, fix it, but that ' +
           'example is no longer held-out once the prompt is tuned to it.',

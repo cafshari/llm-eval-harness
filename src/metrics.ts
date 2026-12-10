@@ -10,7 +10,8 @@
 // gate than rejecting an adequate one (false reject).
 //
 // Pipeline metrics include LLM verdicts and structural rejections. Judge
-// metrics include only examples that actually reached the LLM. A rate is null
+// metrics include only valid replies from the LLM. Invalid replies fail closed
+// in the pipeline but are excluded from judge confusion counts. A rate is null
 // when its denominator is zero rather than reporting a misleading 0%.
 
 import type { Verdict } from './judge';
@@ -69,7 +70,7 @@ export function formatRate(rate: number | null): string {
 
 export interface EvaluationResult {
   expected: Verdict;
-  verdicts: Verdict[];
+  verdicts: (Verdict | null)[];
   structuralFailed: boolean;
 }
 
@@ -82,16 +83,23 @@ export function computeEvaluationMetrics(
   results: EvaluationResult[],
 ): EvaluationMetrics {
   const pipelinePairs = results.flatMap((result) =>
-    result.verdicts.map((verdict) => ({ expected: result.expected, verdict })),
+    result.verdicts.map((verdict) => ({ expected: result.expected, verdict: verdict ?? 'NO' })),
   );
   const judgePairs = results
     .filter((result) => !result.structuralFailed)
     .flatMap((result) =>
-      result.verdicts.map((verdict) => ({ expected: result.expected, verdict })),
+      result.verdicts.filter((v): v is Verdict => v !== null)
+        .map((verdict) => ({ expected: result.expected, verdict })),
     );
 
   return {
     pipelineMetrics: computeMetrics(pipelinePairs),
     judgeMetrics: computeMetrics(judgePairs),
   };
+}
+
+// Repeatability is independent of labels; invalid replies never count as stable.
+export function isRepeatable(verdicts: (Verdict | null)[]): boolean {
+  return verdicts.length > 0 && verdicts[0] !== null &&
+    verdicts.every((v) => v === verdicts[0]);
 }

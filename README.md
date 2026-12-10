@@ -152,7 +152,7 @@ npm run eval -- --write-calibration   # also fill in docs/calibration.md
 npm run eval -- --heldout <path>      # use a different held-out dataset
 ```
 
-The runner exits 0 when every example is stable (expected verdict 3/3) and
+The runner exits 0 when every example agrees with its label on every run and
 1 when calibration fails. It exits 2 on judge infrastructure errors, for
 example a missing API key.
 
@@ -179,3 +179,22 @@ example a missing API key.
 - Add a fallback provider (the design this was adapted from used one) so a
   single provider outage is an infrastructure note, not a failed run.
 - Wire the runner into CI so the calibration runs on every prompt change.
+
+## Reading the metrics
+
+Confusion matrices, precision, recall, error rates, and accuracy are **run-level**:
+17 examples repeated three times produce 51 outcomes, not 51 independent examples.
+“Examples agreeing on every run” is the fraction matching the label on every
+repetition; it is not majority-vote unique-example accuracy. **Judge repeatability**
+is reported separately: identical valid verdicts on every run, regardless of the
+label, excluding structural rejections. A consistently wrong judge is repeatable. One run does not establish
+repeatability; console and Markdown reports show n/a for single-run evaluations.
+The JSON repeatable flags only describe identical valid verdicts in the observed
+runs and should be interpreted alongside `runsPerExample`.
+
+A nonempty reply without a YES/NO first line is **invalid**. It fails closed as NO
+in pipeline metrics, is excluded from judge confusion metrics, and never counts
+as label agreement or repeatability. Reports show the invalid-response count;
+JSON results retain each raw reply in `rawResponses`, aligned with `verdicts`
+(`null` means invalid). Structural rejections have no raw replies. Empty replies
+and provider failures remain infrastructure errors. Invalid replies fail calibration.
