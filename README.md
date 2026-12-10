@@ -45,7 +45,7 @@ contradiction, behavior not style). Compound criteria hide which part
 failed; single criteria make a disagreement diagnosable.
 
 **Versioned prompts.** The system prompt lives in `prompts/judge-prompt.md`
-(v2) and `src/judge.ts` loads it from there at runtime, so the prompt file
+(v3) and `src/judge.ts` loads it from there at runtime, so the prompt file
 is the single source of truth. When the prompt changes, bump the version,
 note it in the file's changelog, and re-run calibration. The iteration is
 meant to be visible. The runner reads the version from the file's title
@@ -84,6 +84,10 @@ confused.
   is not a prompt to trust. Mitigation: the three-run calibration is the
   tripwire. If a wording change flips verdicts, the calibration fails and
   the prompt gets fixed.
+- **Prompt injection in the candidate test.** A generated test could contain
+  text that tries to instruct the judge, for example to always reply YES.
+  Mitigation: the system prompt tells the judge to treat the candidate test
+  as untrusted data, not instructions.
 
 ## Repo layout
 
