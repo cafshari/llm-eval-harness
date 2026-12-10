@@ -1,14 +1,19 @@
 # Calibration report
 
-Calibration is the proof the judge prompt behaves. Every labelled example in
+Calibration measures whether the judge prompt behaves repeatably and agrees
+with the labelled examples. It is not proof the judge is accurate: a judge
+can be consistently wrong, and labels can be wrong. Every labelled example in
 `data/examples.json` is run several times at temperature 0 (3 by default;
 the report below states the actual count for that run). A pass example must get
 YES every time; a fail example must never get YES. If any example is unstable
-or wrong, the calibration fails.
+or wrong, the calibration fails. The report also shows precision, recall, and
+false acceptance/rejection rates, which split agreement by failure direction.
 
 When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
 version) or fix the example (`data/examples.json`), never the judge output.
-Then re-run and record what changed below.
+Then re-run and record what changed below. A held-out failure is investigated
+the same way, but the prompt is not tuned to pass held-out examples: an
+example used to tune the prompt stops being held-out.
 
 ## How to run it
 
@@ -66,3 +71,14 @@ Start empty; fill it in as real runs happen._
 
 None. Every example gave the expected verdict on every run.
 <!-- CALIBRATION RESULTS:END -->
+
+## Held-out results
+
+The held-out set (`data/heldout-examples.json`) is run by `npm run eval`
+when the file exists, and its results land here with `--write-calibration`.
+These examples were written after the prompt was frozen and were not used to
+develop or tune the rubric. Their labels are provisional until independently
+confirmed; a held-out failure can mean the label is wrong.
+
+<!-- HELD-OUT RESULTS:BEGIN -->
+<!-- HELD-OUT RESULTS:END -->
