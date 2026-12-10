@@ -1,14 +1,27 @@
 # Calibration report
 
-Calibration is the proof the judge prompt behaves. Every labelled example in
+Calibration measures whether the judge prompt behaves repeatably and agrees
+with the labelled examples. It is not proof the judge is accurate: a judge
+can be consistently wrong, and labels can be wrong. Every labelled example in
 `data/examples.json` is run several times at temperature 0 (3 by default;
 the report below states the actual count for that run). A pass example must get
 YES every time; a fail example must never get YES. If any example is unstable
-or wrong, the calibration fails.
+or wrong, the calibration fails. The report also shows precision, recall, and
+false acceptance/rejection rates, which split agreement by failure direction.
+Pipeline metrics include structural rejections; LLM judge metrics include only
+valid replies for examples that passed structural checks and reached the model.
+Confusion metrics count repeated runs, not independent examples. Current reports
+separate all-runs label agreement from judge repeatability (identical valid
+verdicts regardless of label), and count invalid replies separately. Invalid
+replies fail closed in the pipeline but are excluded from judge confusion counts.
+The latest v3 results below were generated from the saved JSON reports, without
+rerunning the judge. Earlier v1/v2 outcomes remain in the iteration log.
 
 When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
 version) or fix the example (`data/examples.json`), never the judge output.
-Then re-run and record what changed below.
+Then re-run and record what changed below. A held-out failure is investigated
+the same way, but the prompt is not tuned to pass held-out examples: an
+example used to tune the prompt stops being held-out.
 
 ## How to run it
 
@@ -23,46 +36,139 @@ and, with `--write-calibration`, fills in the results section below.
 
 ## What changed
 
-_Record each iteration here: date, prompt version, what was changed and why.
-Start empty; fill it in as real runs happen._
+Record each iteration here: date, prompt version, what was changed and why.
 
 - 2026-12-09: first real calibration, prompt v1, 14/14 examples stable 3/3, no changes needed.
 - 2026-12-09: prompt v2, removed output-format check from rubric; version now derived from the prompt file; 14/14 stable, no behavior change.
 - 2026-12-09: added 3 position-bias examples (slug-04, trunc-05, cap-04), dataset now 17; prompt v2 unchanged; 17/17 stable.
 
+- 2026-12-10: manually reviewed all four held-out labels against rubric v3 with the project owner, who confirmed each label before live evaluation; no prompt or label changes. This was an assisted review, not a blinded independent annotation study.
+- 2026-12-10: owner ran a one-run live smoke check (17/17 calibration, 4/4 held-out agreement; zero invalid responses), then a three-run evaluation using gpt-4o-mini and prompt v3. Saved three-run reports verified against current IDs/labels, raw reply first lines, and recomputed metrics: 51/51 calibration and 12/12 held-out agreement, with all 21 examples repeatable and zero invalid responses. Smoke results are supported by the captured console output; latest JSON files now contain the three-run results.
+
 ## Results
 
 <!-- CALIBRATION RESULTS:BEGIN -->
 
-## Run: 2026-12-09T21:27:50.331Z
+## Run: 2026-12-10T19:40:19.565Z
 
 - Model: gpt-4o-mini
-- Prompt version: v2 (prompts/judge-prompt.md)
+- Prompt version: v3 (prompts/judge-prompt.md)
 - Runs per example: 3, temperature 0
-- Example-level agreement: 17/17 (100.0%)
+- Examples agreeing on every run: 17/17 (100.0%)
 - Run-level agreement: 51/51 (100.0%)
+- Judge repeatability: 17/17 examples (100.0%); requires identical valid verdicts on every run.
+- Invalid judge responses: 0
 
-| id | expected | verdicts | stable |
-| --- | --- | --- | --- |
-| cap-01 | YES | YES, YES, YES | YES |
-| cap-02 | YES | YES, YES, YES | YES |
-| trunc-01 | YES | YES, YES, YES | YES |
-| trunc-02 | YES | YES, YES, YES | YES |
-| slug-01 | YES | YES, YES, YES | YES |
-| slug-02 | YES | YES, YES, YES | YES |
-| pal-01 | YES | YES, YES, YES | YES |
-| words-01 | YES | YES, YES, YES | YES |
-| cap-03 | NO | NO, NO, NO | YES |
-| trunc-03 | NO | NO, NO, NO | YES |
-| slug-03 | NO | NO, NO, NO | YES |
-| pal-02 | NO | NO, NO, NO | YES |
-| words-02 | NO | NO, NO, NO | YES |
-| trunc-04 | NO | NO, NO, NO | YES |
-| slug-04 | NO | NO, NO, NO | YES |
-| trunc-05 | YES | YES, YES, YES | YES |
-| cap-04 | NO | NO, NO, NO | YES |
+Counts below are repeated run outcomes, not independent examples. Invalid replies are rejected by the pipeline and excluded from judge confusion metrics; they never count as agreement.
+
+### Run-level pipeline metrics (structural + LLM, invalid replies rejected)
+
+- Precision: 100.0% (27 of 27 predicted YES were correct)
+- Recall: 100.0% (27 of 27 adequate tests accepted)
+- False acceptance rate: 0.0% (0 of 24 inadequate tests approved)
+- False rejection rate: 0.0% (0 of 27 adequate tests rejected)
+- Accuracy: 100.0% (51 of 51)
+
+### Run-level LLM judge metrics (valid replies only)
+
+- Precision: 100.0% (27 of 27 predicted YES were correct)
+- Recall: 100.0% (27 of 27 adequate tests accepted)
+- False acceptance rate: 0.0% (0 of 24 inadequate tests approved)
+- False rejection rate: 0.0% (0 of 27 adequate tests rejected)
+- Accuracy: 100.0% (51 of 51)
+
+Pipeline metrics include structural rejections as NO. Judge metrics exclude those examples because the LLM did not evaluate them. N/A means no applicable denominator or no examples reached the judge. Agreement with labels is not proof of accuracy.
+
+| id | expected | verdicts | all runs agree | judge repeatable |
+| --- | --- | --- | --- | --- |
+| cap-01 | YES | YES, YES, YES | YES | YES |
+| cap-02 | YES | YES, YES, YES | YES | YES |
+| trunc-01 | YES | YES, YES, YES | YES | YES |
+| trunc-02 | YES | YES, YES, YES | YES | YES |
+| slug-01 | YES | YES, YES, YES | YES | YES |
+| slug-02 | YES | YES, YES, YES | YES | YES |
+| pal-01 | YES | YES, YES, YES | YES | YES |
+| words-01 | YES | YES, YES, YES | YES | YES |
+| cap-03 | NO | NO, NO, NO | YES | YES |
+| trunc-03 | NO | NO, NO, NO | YES | YES |
+| slug-03 | NO | NO, NO, NO | YES | YES |
+| pal-02 | NO | NO, NO, NO | YES | YES |
+| words-02 | NO | NO, NO, NO | YES | YES |
+| trunc-04 | NO | NO, NO, NO | YES | YES |
+| slug-04 | NO | NO, NO, NO | YES | YES |
+| trunc-05 | YES | YES, YES, YES | YES | YES |
+| cap-04 | NO | NO, NO, NO | YES | YES |
 
 ### Disagreements
 
 None. Every example gave the expected verdict on every run.
+
 <!-- CALIBRATION RESULTS:END -->
+
+## Held-out results
+
+The held-out set (`data/heldout-examples.json`) is run by `npm run eval`
+when the file exists, and its results land here with `--write-calibration`.
+These examples were written after the prompt was frozen and were not used to
+develop or tune the rubric. The project owner confirmed their labels against
+rubric v3 before live evaluation on 2026-12-10:
+
+| Example | Confirmed label | Rationale |
+| --- | --- | --- |
+| len-01 | NO | Checks length but not the required output content. |
+| slug-05 | YES | First assertion covers the specified input/output; the extra assertion does not contradict it. |
+| pal-03 | NO | Lowercase input does not test the required case-insensitive behavior. |
+| words-03 | YES | First assertion covers the specified count; the extra assertion does not contradict it. |
+
+These results cover 21 unique examples and 63 repeated outcomes, not 63
+independent examples. All passed structural checks, so pipeline and judge
+metrics coincide. The four held-out examples include close calibration variants
+and provide limited generalization evidence. Repeatability concerns verdicts;
+raw explanation wording varied across some repetitions. Reports identify the
+model alias and prompt version, but do not capture immutable model snapshots or
+prompt/dataset hashes. No additional live evaluation was run to update this document.
+
+<!-- HELD-OUT RESULTS:BEGIN -->
+
+## Held-out run: 2026-12-10T19:40:32.877Z
+
+- Model: gpt-4o-mini
+- Prompt version: v3 (prompts/judge-prompt.md)
+- Runs per example: 3, temperature 0
+- Examples agreeing on every run: 4/4 (100.0%)
+- Run-level agreement: 12/12 (100.0%)
+- Judge repeatability: 4/4 examples (100.0%); requires identical valid verdicts on every run.
+- Invalid judge responses: 0
+
+Counts below are repeated run outcomes, not independent examples. Invalid replies are rejected by the pipeline and excluded from judge confusion metrics; they never count as agreement.
+
+### Run-level pipeline metrics (structural + LLM, invalid replies rejected)
+
+- Precision: 100.0% (6 of 6 predicted YES were correct)
+- Recall: 100.0% (6 of 6 adequate tests accepted)
+- False acceptance rate: 0.0% (0 of 6 inadequate tests approved)
+- False rejection rate: 0.0% (0 of 6 adequate tests rejected)
+- Accuracy: 100.0% (12 of 12)
+
+### Run-level LLM judge metrics (valid replies only)
+
+- Precision: 100.0% (6 of 6 predicted YES were correct)
+- Recall: 100.0% (6 of 6 adequate tests accepted)
+- False acceptance rate: 0.0% (0 of 6 inadequate tests approved)
+- False rejection rate: 0.0% (0 of 6 adequate tests rejected)
+- Accuracy: 100.0% (12 of 12)
+
+Pipeline metrics include structural rejections as NO. Judge metrics exclude those examples because the LLM did not evaluate them. N/A means no applicable denominator or no examples reached the judge. Agreement with labels is not proof of accuracy.
+
+| id | expected | verdicts | all runs agree | judge repeatable |
+| --- | --- | --- | --- | --- |
+| len-01 | NO | NO, NO, NO | YES | YES |
+| slug-05 | YES | YES, YES, YES | YES | YES |
+| pal-03 | NO | NO, NO, NO | YES | YES |
+| words-03 | YES | YES, YES, YES | YES | YES |
+
+### Disagreements
+
+None. Every example gave the expected verdict on every run.
+
+<!-- HELD-OUT RESULTS:END -->

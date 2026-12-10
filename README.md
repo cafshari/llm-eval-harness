@@ -37,7 +37,12 @@ polished it reads.
 deterministic, not perfectly deterministic, so one run proves nothing. Each
 labelled example is judged three times. A pass example must get YES every
 time; a fail example must never get YES. If any example flips between runs,
-the prompt is not stable enough to trust.
+the prompt is not stable enough to trust. Three runs measure repeatability,
+not accuracy: a judge can be consistently wrong, so the report also shows
+precision, recall, and false acceptance/rejection rates for both the full
+pipeline and the LLM judge alone. Structural rejections count as NO for the
+pipeline, but are excluded from judge-only metrics because the model never
+saw them. A held-out set checks examples the rubric was not tuned on.
 
 **One criterion per rubric check.** The rubric in
 `prompts/judge-prompt.md` is three binary checks (coverage, no
@@ -52,6 +57,17 @@ meant to be visible. The runner reads the version from the file's title
 line, so the calibration report always names the prompt that actually ran,
 and the loader accepts any version's markers as long as they match the
 title.
+
+**Held-out examples.** The calibration set is what the rubric was developed
+against, so passing it shows the prompt is stable on familiar ground, not
+that the judge is accurate. `data/heldout-examples.json` holds examples
+written after the prompt was frozen and not used to tune it; `npm run eval`
+runs them automatically when the file exists and reports them separately,
+with separate pipeline and judge-only precision, recall, and error rates.
+Their labels are
+provisional until independently confirmed. If a held-out example fails,
+check the label first, and do not tune the prompt to pass it: an example
+used to tune the prompt stops being held-out.
 
 **Fix the prompt or the example, never the judge output.** When calibration
 fails, the failure is information: either the prompt is ambiguous or the
@@ -84,6 +100,11 @@ confused.
   is not a prompt to trust. Mitigation: the three-run calibration is the
   tripwire. If a wording change flips verdicts, the calibration fails and
   the prompt gets fixed.
+- **Wrong labels.** A mislabelled example makes a wrong verdict look
+  correct, and agreement rates hide it. Mitigation: precision, recall, and
+  error rates split agreement by failure direction, and the held-out set
+  checks examples the rubric was not tuned on. Held-out labels are confirmed
+  independently before they count.
 - **Prompt injection in the candidate test.** A generated test could contain
   text that tries to instruct the judge, for example to always reply YES.
   Mitigation: the system prompt tells the judge to treat the candidate test
@@ -95,12 +116,19 @@ confused.
   retry, YES/NO parsing) and `assertMeaning` for use as a test gate.
 - `src/structural.ts` — cheap deterministic checks run before the judge.
 - `src/runner.ts` — the calibration runner: 3 runs per example, agreement
-  report, optional `--write-calibration`.
+  report, precision/recall and error rates, held-out check, optional
+  `--write-calibration`.
+- `src/metrics.ts` — confusion-matrix metrics for the end-to-end pipeline
+  and the LLM judge alone; structural short-circuits are excluded from the
+  judge-only population.
 - `src/env.ts` — minimal `.env` loader (no dependency).
 - `data/examples.json` — 17 labelled pass/fail examples for the invented
   string-utils domain. Each has an id, the target function, the intended
   behavior (the "what"), the generated test, the expected verdict, and a
   note on why.
+- `data/heldout-examples.json` — held-out examples written after the prompt
+  was frozen and not used to tune it. Their labels are provisional until
+  independently confirmed.
 - `prompts/judge-prompt.md` — the versioned judge system prompt and rubric.
 - `docs/calibration.md` — the calibration report: the latest run's results,
   plus a log of what changed in each iteration.
@@ -121,9 +149,10 @@ Other useful commands:
 npm run eval -- --structural-only     # no API calls, checks the plumbing
 npm run eval -- --runs 5              # five runs per example
 npm run eval -- --write-calibration   # also fill in docs/calibration.md
+npm run eval -- --heldout <path>      # use a different held-out dataset
 ```
 
-The runner exits 0 when every example is stable (expected verdict 3/3) and
+The runner exits 0 when every example agrees with its label on every run and
 1 when calibration fails. It exits 2 on judge infrastructure errors, for
 example a missing API key.
 
@@ -135,7 +164,11 @@ example a missing API key.
 3. If you changed the prompt, bump its version in `prompts/judge-prompt.md`
    and note the change.
 4. Re-run with `--write-calibration` and record the iteration in
-   `docs/calibration.md` under "What changed".
+   `docs/calibration.md` under "What changed". The run also checks the
+   held-out set and records it separately. Before trusting held-out results,
+   confirm the held-out labels independently: they were written after the
+   prompt froze, but their expected verdicts still need a second pair of
+   eyes.
 
 ## Next steps (deliberately left open)
 
@@ -146,3 +179,22 @@ example a missing API key.
 - Add a fallback provider (the design this was adapted from used one) so a
   single provider outage is an infrastructure note, not a failed run.
 - Wire the runner into CI so the calibration runs on every prompt change.
+
+## Reading the metrics
+
+Confusion matrices, precision, recall, error rates, and accuracy are **run-level**:
+17 examples repeated three times produce 51 outcomes, not 51 independent examples.
+“Examples agreeing on every run” is the fraction matching the label on every
+repetition; it is not majority-vote unique-example accuracy. **Judge repeatability**
+is reported separately: identical valid verdicts on every run, regardless of the
+label, excluding structural rejections. A consistently wrong judge is repeatable. One run does not establish
+repeatability; console and Markdown reports show n/a for single-run evaluations.
+The JSON repeatable flags only describe identical valid verdicts in the observed
+runs and should be interpreted alongside `runsPerExample`.
+
+A nonempty reply without a YES/NO first line is **invalid**. It fails closed as NO
+in pipeline metrics, is excluded from judge confusion metrics, and never counts
+as label agreement or repeatability. Reports show the invalid-response count;
+JSON results retain each raw reply in `rawResponses`, aligned with `verdicts`
+(`null` means invalid). Structural rejections have no raw replies. Empty replies
+and provider failures remain infrastructure errors. Invalid replies fail calibration.
