@@ -39,8 +39,10 @@ labelled example is judged three times. A pass example must get YES every
 time; a fail example must never get YES. If any example flips between runs,
 the prompt is not stable enough to trust. Three runs measure repeatability,
 not accuracy: a judge can be consistently wrong, so the report also shows
-precision, recall, and false acceptance/rejection rates, and a held-out set
-checks examples the rubric was not tuned on.
+precision, recall, and false acceptance/rejection rates for both the full
+pipeline and the LLM judge alone. Structural rejections count as NO for the
+pipeline, but are excluded from judge-only metrics because the model never
+saw them. A held-out set checks examples the rubric was not tuned on.
 
 **One criterion per rubric check.** The rubric in
 `prompts/judge-prompt.md` is three binary checks (coverage, no
@@ -61,7 +63,8 @@ against, so passing it shows the prompt is stable on familiar ground, not
 that the judge is accurate. `data/heldout-examples.json` holds examples
 written after the prompt was frozen and not used to tune it; `npm run eval`
 runs them automatically when the file exists and reports them separately,
-with their own precision, recall, and error rates. Their labels are
+with separate pipeline and judge-only precision, recall, and error rates.
+Their labels are
 provisional until independently confirmed. If a held-out example fails,
 check the label first, and do not tune the prompt to pass it: an example
 used to tune the prompt stops being held-out.
@@ -115,8 +118,9 @@ confused.
 - `src/runner.ts` — the calibration runner: 3 runs per example, agreement
   report, precision/recall and error rates, held-out check, optional
   `--write-calibration`.
-- `src/metrics.ts` — confusion-matrix metrics (precision, recall, false
-  acceptance/rejection rates) computed over the pipeline's final verdicts.
+- `src/metrics.ts` — confusion-matrix metrics for the end-to-end pipeline
+  and the LLM judge alone; structural short-circuits are excluded from the
+  judge-only population.
 - `src/env.ts` — minimal `.env` loader (no dependency).
 - `data/examples.json` — 17 labelled pass/fail examples for the invented
   string-utils domain. Each has an id, the target function, the intended

@@ -39,7 +39,7 @@ import {
   type JudgeConfig,
   type Verdict,
 } from './judge';
-import { computeMetrics, formatRate, type JudgeMetrics } from './metrics';
+import { computeEvaluationMetrics, formatRate, type JudgeMetrics } from './metrics';
 import { checkGeneratedTest } from './structural';
 
 interface Example {
@@ -74,7 +74,8 @@ interface RunReport {
   totalRuns: number;
   correctRuns: number;
   runAgreement: number;
-  metrics: JudgeMetrics;
+  pipelineMetrics: JudgeMetrics;
+  judgeMetrics: JudgeMetrics;
   results: ExampleResult[];
 }
 
@@ -157,9 +158,7 @@ function buildReport(
     (sum, r) => sum + r.verdicts.filter((v) => v === r.expected).length,
     0,
   );
-  const pairs = results.flatMap((r) =>
-    r.verdicts.map((verdict) => ({ expected: r.expected, verdict })),
-  );
+  const { pipelineMetrics, judgeMetrics } = computeEvaluationMetrics(results);
   return {
     label,
     dataPath,
@@ -173,13 +172,26 @@ function buildReport(
     totalRuns,
     correctRuns,
     runAgreement: totalRuns ? correctRuns / totalRuns : 0,
-    metrics: computeMetrics(pairs),
+    pipelineMetrics,
+    judgeMetrics,
     results,
   };
 }
 
+function appendMetrics(lines: string[], label: string, m: JudgeMetrics): void {
+  lines.push(`### ${label}`);
+  lines.push('');
+  lines.push(`- Precision: ${formatRate(m.precision)} (${m.truePositives} of ${m.truePositives + m.falsePositives} predicted YES were correct)`);
+  lines.push(`- Recall: ${formatRate(m.recall)} (${m.truePositives} of ${m.truePositives + m.falseNegatives} adequate tests accepted)`);
+  lines.push(`- False acceptance rate: ${formatRate(m.falseAcceptanceRate)} (${m.falsePositives} of ${m.falsePositives + m.trueNegatives} inadequate tests approved)`);
+  lines.push(`- False rejection rate: ${formatRate(m.falseRejectionRate)} (${m.falseNegatives} of ${m.falseNegatives + m.truePositives} adequate tests rejected)`);
+  lines.push(`- Accuracy: ${formatRate(m.accuracy)} (${m.truePositives + m.trueNegatives} of ${m.total})`);
+  lines.push('');
+}
+
 export function buildCalibrationMarkdown(report: RunReport): string {
-  const m = report.metrics;
+  const pipeline = report.pipelineMetrics;
+  const judge = report.judgeMetrics;
   const lines: string[] = [];
   lines.push(
     report.label === 'held-out'
@@ -198,28 +210,13 @@ export function buildCalibrationMarkdown(report: RunReport): string {
     `- Run-level agreement: ${report.correctRuns}/${report.totalRuns} ` +
       `(${(report.runAgreement * 100).toFixed(1)}%)`,
   );
+  appendMetrics(lines, 'End-to-end pipeline metrics (structural + LLM)', pipeline);
+  appendMetrics(lines, 'LLM judge metrics (LLM-evaluated examples only)', judge);
   lines.push(
-    `- Precision: ${formatRate(m.precision)} ` +
-      `(${m.truePositives} of ${m.truePositives + m.falsePositives} predicted YES were correct)`,
-  );
-  lines.push(
-    `- Recall: ${formatRate(m.recall)} ` +
-      `(${m.truePositives} of ${m.truePositives + m.falseNegatives} adequate tests accepted)`,
-  );
-  lines.push(
-    `- False acceptance rate: ${formatRate(m.falseAcceptanceRate)} ` +
-      `(${m.falsePositives} of ${m.falsePositives + m.trueNegatives} inadequate tests approved)`,
-  );
-  lines.push(
-    `- False rejection rate: ${formatRate(m.falseRejectionRate)} ` +
-      `(${m.falseNegatives} of ${m.falseNegatives + m.truePositives} adequate tests rejected)`,
-  );
-  lines.push('');
-  lines.push(
-    'Metrics are computed over the pipeline\'s final verdicts (judge ' +
-      'verdicts, plus NO from the structural short-circuit). Agreement with ' +
-      'the labels is not proof of accuracy: labels can be wrong, and a judge ' +
-      'can be consistently wrong.',
+    'Pipeline metrics include structural rejections as NO. Judge metrics exclude ' +
+      'those examples because the LLM did not evaluate them. N/A means no ' +
+      'applicable denominator or no examples reached the judge. Agreement ' +
+      'with labels is not proof of accuracy.',
   );
   lines.push('');
   lines.push('| id | expected | verdicts | stable |');
@@ -392,7 +389,8 @@ async function runDataset(
 
 function printReportSummary(report: RunReport): void {
   const prefix = report.label === 'held-out' ? 'Held-out' : 'Calibration';
-  const m = report.metrics;
+  const pipeline = report.pipelineMetrics;
+  const judge = report.judgeMetrics;
   console.log('');
   console.log(
     `${prefix} example-level agreement: ${report.stableCount}/${report.exampleCount} ` +
@@ -402,14 +400,20 @@ function printReportSummary(report: RunReport): void {
     `${prefix} run-level agreement: ${report.correctRuns}/${report.totalRuns} ` +
       `(${(report.runAgreement * 100).toFixed(1)}%)`,
   );
-  console.log(
-    `${prefix} metrics: precision ${formatRate(m.precision)}, ` +
-      `recall ${formatRate(m.recall)}, ` +
-      `false acceptance ${formatRate(m.falseAcceptanceRate)}, ` +
-      `false rejection ${formatRate(m.falseRejectionRate)} ` +
-      `(TP ${m.truePositives}, FP ${m.falsePositives}, ` +
-      `TN ${m.trueNegatives}, FN ${m.falseNegatives})`,
-  );
+  for (const [label, m] of [
+    ['pipeline', pipeline],
+    ['LLM judge', judge],
+  ] as const) {
+    console.log(
+      `${prefix} ${label} metrics: precision ${formatRate(m.precision)}, ` +
+        `recall ${formatRate(m.recall)}, ` +
+        `false acceptance ${formatRate(m.falseAcceptanceRate)}, ` +
+        `false rejection ${formatRate(m.falseRejectionRate)}, ` +
+        `accuracy ${formatRate(m.accuracy)} ` +
+        `(TP ${m.truePositives}, FP ${m.falsePositives}, ` +
+        `TN ${m.trueNegatives}, FN ${m.falseNegatives}; n=${m.total})`,
+    );
+  }
 }
 
 function writeReportJson(report: RunReport, fileName: string): void {
