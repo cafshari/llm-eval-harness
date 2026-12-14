@@ -156,6 +156,19 @@ The runner exits 0 when every example agrees with its label on every run and
 1 when calibration fails. It exits 2 on judge infrastructure errors, for
 example a missing API key.
 
+## Live evaluation on GitHub
+
+Add `OPENAI_API_KEY` under **Settings → Secrets and variables → Actions**
+as a repository secret. From **Actions → Live evaluation → Run workflow**,
+select `main`. The job skips other branches. Pushes and pull requests run
+only the mocked test suite.
+
+The manual run uses `gpt-4o-mini` three times per example (63 judge calls
+for the current full dataset, plus possible retries). Held-out evaluation
+runs only after calibration passes. Download available JSON reports from
+the run's artifacts for seven days, including after a disagreement. Reports
+contain raw replies and are visible to readers of this public repository.
+
 ## How to calibrate
 
 1. Run `npm run eval`. Read the per-example table and the agreement rates.
@@ -178,7 +191,6 @@ example a missing API key.
   model-agnostic by design.
 - Add a fallback provider (the design this was adapted from used one) so a
   single provider outage is an infrastructure note, not a failed run.
-- Wire the runner into CI so the calibration runs on every prompt change.
 
 ## Reading the metrics
 

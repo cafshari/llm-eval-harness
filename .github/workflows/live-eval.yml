@@ -1,0 +1,32 @@
+name: Live evaluation
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Run live judge
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: gpt-4o-mini
+        run: npm run eval -- --runs 3
+      - name: Save available reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evaluation-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            results/latest-run.json
+            results/latest-heldout-run.json
+          retention-days: 7
