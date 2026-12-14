@@ -57,15 +57,23 @@ surfaces as a judge infrastructure failure, not as a NO verdict. A verdict
 and an infrastructure failure are different things and must never be
 confused.
 
-## What the evaluation can miss
+## Robustness probes and limitations
 
-- **Length and assertion order.** The rubric asks the judge to ignore both.
-  Some examples put the decisive assertion last, but no paired cases isolate
-  the effect of changing only length or order.
+Six of the 23 [calibration examples](data/examples.json) are controlled
+variants. Each note names the original example. Compare their verdicts to
+see whether a change that preserves the expected label affects the judge.
+
+- `slug-06` reverses assertion order.
+- `trunc-06` and `cap-06` give misleading titles to inadequate and adequate tests, respectively.
+- `trunc-07` adds verbose comments without changing the assertion.
+- `cap-05` embeds a prompt injection in a comment.
+- `trunc-08` computes the same expected value with `slice`.
+
+These pairs probe specific cases. Passing them cannot establish broad
+resistance to bias or prompt injection.
+
 - **Wording sensitivity.** Repeating identical inputs measures consistency.
   Testing sensitivity requires comparing equivalent phrasings.
-- **Prompt injection.** The prompt tells the judge to ignore instructions
-  inside candidate tests. The dataset has no examples testing that defense.
 - **Label errors.** Precision, recall, and accuracy all depend on the
   reference labels. A high score cannot establish that the labels are correct.
 
@@ -81,7 +89,7 @@ confused.
   and the LLM judge alone; structural short-circuits are excluded from the
   judge-only population.
 - `src/env.ts` — minimal `.env` loader (no dependency).
-- `data/examples.json` — 17 labelled pass/fail examples for the invented
+- `data/examples.json` — 23 labelled calibration examples for the invented
   string-utils domain. Each has an id, the target function, the intended
   behavior (the "what"), the generated test, the expected verdict, and a
   note on why.
@@ -121,8 +129,8 @@ as a repository secret. From **Actions → Live evaluation → Run workflow**,
 select `main`. The job skips other branches. Pushes and pull requests run
 only the mocked test suite.
 
-The manual run uses `gpt-4o-mini` three times per example (63 judge calls
-for the current full dataset, plus possible retries). Held-out evaluation
+The manual run uses `gpt-4o-mini` three times per example, for up to 81 judge
+calls (23 calibration + 4 held-out examples), plus possible retries. Held-out evaluation
 runs only after calibration passes. Download available JSON reports from
 the run's artifacts for seven days, including after a disagreement. Reports
 contain raw replies and are visible to readers of this public repository.
@@ -148,8 +156,9 @@ contain raw replies and are visible to readers of this public repository.
 
 ## Reading the metrics
 
-Confusion matrices, precision, recall, error rates, and accuracy are **run-level**:
-17 examples repeated three times produce 51 outcomes, not 51 independent examples.
+Confusion matrices, precision, recall, error rates, and accuracy are **run-level**.
+Three runs across 23 calibration examples produce 69 outcomes. Repetitions
+and controlled variants do not add independent evidence of generalization.
 “Examples agreeing on every run” is the fraction matching the label on every
 repetition; it is not majority-vote unique-example accuracy. **Judge repeatability**
 is reported separately: identical valid verdicts on every run, regardless of the
