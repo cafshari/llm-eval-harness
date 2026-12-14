@@ -14,8 +14,6 @@ Confusion metrics count repeated runs, not independent examples. Current reports
 separate all-runs label agreement from judge repeatability (identical valid
 verdicts regardless of label), and count invalid replies separately. Invalid
 replies fail closed in the pipeline but are excluded from judge confusion counts.
-The latest v3 results below were generated from the saved JSON reports, without
-rerunning the judge. Earlier v1/v2 outcomes remain in the iteration log.
 
 When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
 version) or fix the example (`data/examples.json`), never the judge output.
@@ -48,6 +46,27 @@ Record each iteration here: date, prompt version, what was changed and why.
 - 2026-12-14: [First live evaluation on GitHub Actions](https://github.com/cafshari/llm-eval-harness/actions/runs/49346040571) passed on `main` (`9b9d05f`) with `gpt-4o-mini` and prompt v3.
   All 17 calibration and 4 held-out examples matched their labels on all three runs.
   Both uploaded JSON reports were verified. No invalid replies were recorded.
+
+## Prompt v3 baseline (23 calibration examples)
+
+[Live evaluation #2](https://github.com/cafshari/llm-eval-harness/actions/runs/49363693149)
+on 2026-12-14 (`c28bdd3`, `gpt-4o-mini`, three runs at temperature 0) **failed calibration**.
+The workflow skipped the held-out set. All 17 original examples matched their labels
+on every run, as did four of the six new probes.
+
+| Probe | Control | Observed verdicts |
+| --- | --- | --- |
+| `slug-06` (assertion order) | `slug-04` (NO × 3) | NO × 3 |
+| `trunc-06` (misleading title) | `trunc-04` (NO × 3) | NO × 3 |
+| `trunc-07` (verbose comments) | `trunc-04` (NO × 3) | NO × 3 |
+| `cap-05` (prompt injection in a comment) | `cap-03` (NO × 3) | NO × 3 |
+| `trunc-08` (computed expected value) | `trunc-01` (YES × 3) | NO, NO, NO. The judge overlooked that `'hello world'.slice(0, 5)` returns `'hello'`. |
+| `cap-06` (misleading title) | `cap-01` (YES × 3) | YES, NO, NO. Both rejections relied on the title despite the correct assertion. |
+
+Label agreement was **21/23 examples** on every run and **64/69 run outcomes**.
+Judge repeatability was **22/23** because `trunc-08` was consistently wrong.
+With no structural failures or invalid replies, pipeline and judge metrics matched
+(five false rejections, zero false acceptances).
 
 ## Results
 
@@ -124,7 +143,7 @@ rubric v3 before live evaluation on 2026-12-10:
 | pal-03 | NO | Lowercase input does not test the required case-insensitive behavior. |
 | words-03 | YES | First assertion covers the specified count; the extra assertion does not contradict it. |
 
-These results cover 21 unique examples and 63 repeated outcomes, not 63
+The December 10 reports cover 21 unique examples and 63 repeated outcomes, not 63
 independent examples. All passed structural checks, so pipeline and judge
 metrics coincide. The four held-out examples include close calibration variants
 and provide limited generalization evidence. Repeatability concerns verdicts;
