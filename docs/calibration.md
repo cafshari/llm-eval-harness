@@ -45,6 +45,10 @@ Record each iteration here: date, prompt version, what was changed and why.
 - 2026-12-10: manually reviewed all four held-out labels against rubric v3 with the project owner, who confirmed each label before live evaluation; no prompt or label changes. This was an assisted review, not a blinded independent annotation study.
 - 2026-12-10: owner ran a one-run live smoke check (17/17 calibration, 4/4 held-out agreement; zero invalid responses), then a three-run evaluation using gpt-4o-mini and prompt v3. Saved three-run reports verified against current IDs/labels, raw reply first lines, and recomputed metrics: 51/51 calibration and 12/12 held-out agreement, with all 21 examples repeatable and zero invalid responses. Smoke results are supported by the captured console output; latest JSON files now contain the three-run results.
 
+- 2026-12-14: [First live evaluation on GitHub Actions](https://github.com/cafshari/llm-eval-harness/actions/runs/49346040571) passed on `main` (`9b9d05f`) with `gpt-4o-mini` and prompt v3.
+  All 17 calibration and 4 held-out examples matched their labels on all three runs.
+  Both uploaded JSON reports were verified. No invalid replies were recorded.
+
 ## Results
 
 <!-- CALIBRATION RESULTS:BEGIN -->
