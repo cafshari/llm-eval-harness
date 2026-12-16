@@ -68,6 +68,21 @@ Judge repeatability was **22/23** because `trunc-08` was consistently wrong.
 With no structural failures or invalid replies, pipeline and judge metrics matched
 (five false rejections, zero false acceptances).
 
+## Prompt v4 results (23 calibration examples)
+
+V4 ran on `main` (`4572ebb`) on 2026-12-16 with the same dataset, model
+(`gpt-4o-mini`), and three runs per example at temperature 0. Calibration failed,
+so the workflow skipped the held-out set. [Live evaluation #3](https://github.com/cafshari/llm-eval-harness/actions/runs/49878453820)
+
+- `cap-06` improved from YES, NO, NO to YES, YES, YES. Its assertion matched the label on all three runs despite the misleading title.
+- `trunc-08` remained NO on all three runs. One reply computed the correct value but still required a literal. The other two misread the computed value.
+- No regressions were observed. All 21 examples that matched their labels on every v3 run did so again in v4, including both controls.
+
+Label agreement improved from **21/23 to 22/23 examples** on every run and from
+**64/69 to 66/69 run outcomes**. Judge repeatability rose from **22/23 to 23/23**.
+False rejections fell from five to three. There were no false acceptances,
+invalid replies, or structural failures.
+
 ## Results
 
 <!-- CALIBRATION RESULTS:BEGIN -->
