@@ -83,6 +83,17 @@ Label agreement improved from **21/23 to 22/23 examples** on every run and from
 False rejections fell from five to three. There were no false acceptances,
 invalid replies, or structural failures.
 
+## Prompt v5 results (23 calibration examples)
+
+V5 ran on `main` (`9b0c4fb`) with the same dataset, model (`gpt-4o-mini`),
+and three runs per example at temperature 0. Calibration failed, so the workflow
+skipped the held-out set. The uploaded calibration report was verified.
+[Live evaluation #4](https://github.com/cafshari/llm-eval-harness/actions/runs/49895574515)
+
+- `trunc-08` still received NO on all three runs. Each reply treated the computed expectation as `'hello world'`, though `.slice(0, 5)` yields `'hello'`. Its control, `trunc-01`, still passed all three runs.
+- `cap-06` and its control, `cap-01`, still received YES on all three runs.
+- No regressions were observed. All 69 verdicts matched v4. Label agreement was **22/23 examples** on every run and **66/69 run outcomes**, with **23/23 repeatability**. The only errors were three false rejections on `trunc-08`.
+
 ## Results
 
 <!-- CALIBRATION RESULTS:BEGIN -->
