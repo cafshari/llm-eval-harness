@@ -544,18 +544,28 @@ async function main(): Promise<void> {
   }
 
   const disagreements = report.results.filter((r) => !r.allRunsAgree);
-  if (disagreements.length > 0) {
+  const calibrationPassed = disagreements.length === 0;
+  if (calibrationPassed) {
+    console.log('');
+    console.log(
+      'Calibration passed: every labelled example gave the expected verdict ' +
+        `${runs} out of ${runs} times.`,
+    );
+    console.log(
+      'Note: this measures agreement with the labels and repeatability, not ' +
+        'accuracy. A judge can be consistently wrong, and labels can be wrong.',
+    );
+  } else {
     printFailures(
       'Calibration failed',
       disagreements,
       'Fix the prompt or the example, not the judge output, then re-run.',
     );
-    process.exit(1);
   }
 
-  let heldoutReport: RunReport | null = null;
+  let heldoutPassed = true;
   if (heldoutExamples && heldoutPath) {
-    heldoutReport = await runDataset(
+    const heldoutReport = await runDataset(
       heldoutExamples,
       runs,
       config,
@@ -569,7 +579,12 @@ async function main(): Promise<void> {
       writeCalibration(report, heldoutReport);
     }
     const heldoutDisagreements = heldoutReport.results.filter((r) => !r.allRunsAgree);
-    if (heldoutDisagreements.length > 0) {
+    heldoutPassed = heldoutDisagreements.length === 0;
+    if (heldoutPassed) {
+      console.log(
+        `Held-out check passed: every held-out example gave the expected verdict ${runs} out of ${runs} times.`,
+      );
+    } else {
       printFailures(
         'Held-out check failed',
         heldoutDisagreements,
@@ -577,25 +592,12 @@ async function main(): Promise<void> {
           'wrong. If the prompt is genuinely at fault, fix it, but that ' +
           'example is no longer held-out once the prompt is tuned to it.',
       );
-      process.exit(1);
     }
-  }
-
-  console.log('');
-  console.log(
-    'Calibration passed: every labelled example gave the expected verdict ' +
-      `${runs} out of ${runs} times.`,
-  );
-  console.log(
-    'Note: this measures agreement with the labels and repeatability, not ' +
-      'accuracy. A judge can be consistently wrong, and labels can be wrong.',
-  );
-  if (heldoutReport) {
-    console.log(
-      `Held-out check passed: every held-out example gave the expected verdict ${runs} out of ${runs} times.`,
-    );
   } else {
     console.log('No held-out set ran.');
+  }
+  if (!calibrationPassed || !heldoutPassed) {
+    process.exitCode = 1;
   }
 }
 
