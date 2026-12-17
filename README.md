@@ -119,7 +119,7 @@ npm run eval -- --heldout <path>      # use a different held-out dataset
 ```
 
 The runner exits 0 when every example agrees with its label on every run and
-1 when calibration fails. It exits 2 on judge infrastructure errors, for
+1 when either dataset fails. It exits 2 on judge infrastructure errors, for
 example a missing API key.
 
 ## Live evaluation on GitHub
@@ -131,7 +131,8 @@ only the mocked test suite.
 
 The manual run uses `gpt-4o-mini` three times per example, for up to 81 judge
 calls (23 calibration + 4 held-out examples), plus possible retries. Held-out evaluation
-runs only after calibration passes. Download available JSON reports from
+runs even when calibration verdicts disagree with labels. API and configuration
+errors abort the run. Download available JSON reports from
 the run's artifacts for seven days, including after a disagreement. Reports
 contain raw replies and are visible to readers of this public repository.
 
