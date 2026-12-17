@@ -14,8 +14,9 @@ be wrong.
 Precision, recall, and false acceptance and rejection rates come from counts
 of correct and incorrect YES and NO outcomes. Each run contributes an outcome,
 so three runs of one example still represent one distinct example. Pipeline
-metrics count structural failures and invalid replies as rejections. Judge
-metrics count only valid replies from the model.
+metrics include every run outcome. A failed structural check or an invalid
+model reply counts as a `NO` for those metrics. Judge metrics use only valid
+`YES` and `NO` replies from the model.
 
 The held-out set runs even if calibration disagrees with its labels, and either
 set can fail the workflow. API or configuration errors abort the evaluation.
