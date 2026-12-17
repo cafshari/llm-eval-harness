@@ -59,7 +59,7 @@ confused.
 
 ## Robustness probes and limitations
 
-Six of the 23 [calibration examples](data/examples.json) are controlled
+Six of the 23 [calibration examples](data/calibration-examples.json) are controlled
 variants. Each note names the original example. Compare their verdicts to
 see whether a change that preserves the expected label affects the judge.
 
@@ -89,7 +89,7 @@ resistance to bias or prompt injection.
   and the LLM judge alone; structural short-circuits are excluded from the
   judge-only population.
 - `src/env.ts` — minimal `.env` loader (no dependency).
-- `data/examples.json` — 23 labelled calibration examples for the invented
+- `data/calibration-examples.json` — 23 labelled calibration examples for the invented
   string-utils domain. Each has an id, the target function, the intended
   behavior (the "what"), the generated test, the expected verdict, and a
   note on why.

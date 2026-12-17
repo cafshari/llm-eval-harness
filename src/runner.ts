@@ -1,7 +1,7 @@
 // src/runner.ts
 // Calibration runner.
 //
-// Loads the labelled dataset (data/examples.json), runs the judge 3 times per
+// Loads the labelled dataset (data/calibration-examples.json), runs the judge 3 times per
 // example at temperature 0, and reports agreement.
 //
 // A pass example must get YES every time; a fail example must never get YES.
@@ -14,7 +14,7 @@
 // (data/heldout-examples.json) of examples the rubric was not tuned on.
 //
 // When a run fails, fix the prompt (prompts/judge-prompt.md, bump the
-// version) or fix the example (data/examples.json), never the judge output.
+// version) or fix the example (data/calibration-examples.json), never the judge output.
 // A held-out failure is investigated the same way, but the prompt is not
 // tuned to pass held-out examples: an example used to tune the prompt stops
 // being held-out.
@@ -97,7 +97,7 @@ function parseArgs(argv: string[]): {
   structuralOnly: boolean;
   writeCalibration: boolean;
 } {
-  let dataPath = path.resolve(__dirname, '..', 'data', 'examples.json');
+  let dataPath = path.resolve(__dirname, '..', 'data', 'calibration-examples.json');
   let heldoutPath: string | null = null;
   let runs = RUNS_DEFAULT;
   let structuralOnly = false;

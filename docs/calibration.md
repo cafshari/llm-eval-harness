@@ -3,7 +3,7 @@
 Calibration measures whether the judge prompt behaves repeatably and agrees
 with the labelled examples. It is not proof the judge is accurate: a judge
 can be consistently wrong, and labels can be wrong. Every labelled example in
-`data/examples.json` is run several times at temperature 0 (3 by default;
+`data/calibration-examples.json` is run several times at temperature 0 (3 by default;
 the report below states the actual count for that run). A pass example must get
 YES every time; a fail example must never get YES. If any example is unstable
 or wrong, the calibration fails. The report also shows precision, recall, and
@@ -16,7 +16,7 @@ verdicts regardless of label), and count invalid replies separately. Invalid
 replies fail closed in the pipeline but are excluded from judge confusion counts.
 
 When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
-version) or fix the example (`data/examples.json`), never the judge output.
+version) or fix the example (`data/calibration-examples.json`), never the judge output.
 Then re-run and record what changed below. A held-out failure is investigated
 the same way, but the prompt is not tuned to pass held-out examples: an
 example used to tune the prompt stops being held-out.
