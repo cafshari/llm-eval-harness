@@ -1,25 +1,28 @@
 # Calibration report
 
-Calibration measures whether the judge prompt behaves repeatably and agrees
-with the labelled examples. It is not proof the judge is accurate: a judge
-can be consistently wrong, and labels can be wrong. Every labelled example in
-`data/calibration-examples.json` is run several times at temperature 0 (3 by default;
-the report below states the actual count for that run). A pass example must get
-YES every time; a fail example must never get YES. If any example is unstable
-or wrong, the calibration fails. The report also shows precision, recall, and
-false acceptance/rejection rates, which split agreement by failure direction.
-Pipeline metrics include structural rejections; LLM judge metrics include only
-valid replies for examples that passed structural checks and reached the model.
-Confusion metrics count repeated runs, not independent examples. Current reports
-separate all-runs label agreement from judge repeatability (identical valid
-verdicts regardless of label), and count invalid replies separately. Invalid
-replies fail closed in the pipeline but are excluded from judge confusion counts.
+Calibration measures how often the evaluation agrees with reference labels and
+how consistently the judge responds across runs. The runner evaluates each
+example in `data/calibration-examples.json` three times by default, and each
+report records the run count. The judge uses temperature 0 on every call.
 
-When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
-version) or fix the example (`data/calibration-examples.json`), never the judge output.
-Then re-run and record what changed below. A held-out failure is investigated
-the same way, but the prompt is not tuned to pass held-out examples: an
-example used to tune the prompt stops being held-out.
+Calibration passes only if every run matches its example's YES or NO label.
+An invalid reply fails label agreement. Judge repeatability measures whether
+the judge gives the same valid verdict across multiple runs, regardless of
+the label. A judge can be consistently wrong, and reference labels can also
+be wrong.
+
+Precision, recall, and false acceptance and rejection rates come from counts
+of correct and incorrect YES and NO outcomes. Each run contributes an outcome,
+so three runs of one example still represent one distinct example. Pipeline
+metrics count structural failures and invalid replies as rejections. Judge
+metrics count only valid replies from the model.
+
+The held-out set runs even if calibration disagrees with its labels, and either
+set can fail the workflow. API or configuration errors abort the evaluation.
+When a verdict disagrees with its label, review the label, test assertions, and
+judge explanation before deciding whether to correct the label, revise the
+prompt, or document a judge limitation. Keep held-out examples separate from
+prompt tuning. Any example used to tune the prompt leaves the held-out set.
 
 ## How to run it
 
