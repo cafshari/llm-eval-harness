@@ -1,25 +1,29 @@
 # Calibration report
 
-Calibration measures whether the judge prompt behaves repeatably and agrees
-with the labelled examples. It is not proof the judge is accurate: a judge
-can be consistently wrong, and labels can be wrong. Every labelled example in
-`data/calibration-examples.json` is run several times at temperature 0 (3 by default;
-the report below states the actual count for that run). A pass example must get
-YES every time; a fail example must never get YES. If any example is unstable
-or wrong, the calibration fails. The report also shows precision, recall, and
-false acceptance/rejection rates, which split agreement by failure direction.
-Pipeline metrics include structural rejections; LLM judge metrics include only
-valid replies for examples that passed structural checks and reached the model.
-Confusion metrics count repeated runs, not independent examples. Current reports
-separate all-runs label agreement from judge repeatability (identical valid
-verdicts regardless of label), and count invalid replies separately. Invalid
-replies fail closed in the pipeline but are excluded from judge confusion counts.
+Calibration measures how often the evaluation agrees with reference labels and
+how consistently the judge responds across runs. The runner evaluates each
+example in `data/calibration-examples.json` three times by default, and each
+report records the run count. The judge uses temperature 0 on every call.
 
-When a run fails, fix the prompt (`prompts/judge-prompt.md`, bump the
-version) or fix the example (`data/calibration-examples.json`), never the judge output.
-Then re-run and record what changed below. A held-out failure is investigated
-the same way, but the prompt is not tuned to pass held-out examples: an
-example used to tune the prompt stops being held-out.
+Calibration passes only if every run matches its example's YES or NO label.
+An invalid reply fails label agreement. Judge repeatability measures whether
+the judge gives the same valid verdict across multiple runs, regardless of
+the label. A judge can be consistently wrong, and reference labels can also
+be wrong.
+
+Precision, recall, and false acceptance and rejection rates come from counts
+of correct and incorrect YES and NO outcomes. Each run contributes an outcome,
+so three runs of one example still represent one distinct example. Pipeline
+metrics include every run outcome. A failed structural check or an invalid
+model reply counts as a `NO` for those metrics. Judge metrics use only valid
+`YES` and `NO` replies from the model.
+
+The held-out set runs even if calibration disagrees with its labels, and either
+set can fail the workflow. API or configuration errors abort the evaluation.
+When a verdict disagrees with its label, review the label, test assertions, and
+judge explanation before deciding whether to correct the label, revise the
+prompt, or document a judge limitation. Keep held-out examples separate from
+prompt tuning. Any example used to tune the prompt leaves the held-out set.
 
 ## How to run it
 
@@ -175,7 +179,33 @@ metrics coincide. The four held-out examples include close calibration variants
 and provide limited generalization evidence. Repeatability concerns verdicts;
 raw explanation wording varied across some repetitions. Reports identify the
 model alias and prompt version, but do not capture immutable model snapshots or
-prompt/dataset hashes. No additional live evaluation was run to update this document.
+prompt/dataset hashes.
+
+### Final v4 workflow run (2026-12-17)
+
+Prompt v4 ran on `main` (`2a212cc`) with `gpt-4o-mini`, three runs per example,
+and temperature 0. Calibration matched the earlier v4 totals of **22/23 examples**
+on every run and **66/69 verdicts**. `trunc-08` still received three false
+rejections, and `cap-06` still passed all three runs.
+[Live evaluation #5](https://github.com/cafshari/llm-eval-harness/actions/runs/50142079660)
+
+Held-out evaluation continued after calibration failed. **3/4 examples** matched
+their labels on every run, with **11/12 correct verdicts** and **3/4 repeatability**.
+
+| Example | Expected | Observed verdicts |
+| --- | --- | --- |
+| `len-01` | NO | NO, NO, NO |
+| `slug-05` | YES | YES, YES, YES |
+| `pal-03` | NO | NO, NO, NO |
+| `words-03` | YES | YES, NO, YES |
+
+The `words-03` rejection was false because the first assertion checks the exact
+input and output required by the intent, and the second checks a different input
+without contradicting that requirement.
+
+The workflow failed on label mismatches and uploaded both JSON reports in one
+artifact. The archive checksum, verdicts, and counts were verified for both
+reports. Neither dataset had invalid replies or structural failures.
 
 <!-- HELD-OUT RESULTS:BEGIN -->
 
