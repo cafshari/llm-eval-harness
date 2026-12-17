@@ -1,8 +1,11 @@
 # LLM-as-judge eval harness
 
 **How reliably can an LLM judge tell whether a test asserts the intended
-behavior?** This harness compares YES/NO verdicts against reference labels
-on a fixed set of candidate tests and measures repeatability across runs.
+behavior?** This harness measures how often the judge matches reference labels
+on a fixed set of candidate tests and how consistently it returns the same
+verdict across runs.
+
+[See the final v4 results](docs/calibration.md#final-v4-workflow-run-2026-12-17).
 
 The harness reads test code without executing it. It does not generate tests,
 benchmark a generator, or measure whether the tests catch real defects.
@@ -18,8 +21,9 @@ names. The example domain is an invented string-utils library
 
 **Judge by meaning.** The [rubric](prompts/judge-prompt.md) asks for YES
 only when the assertions cover every requirement without contradiction.
-For example, checking that a result has five characters leaves the required
-value `hello` untested.
+If the intent requires `truncate('hello world', 5)` to return `'hello'`, a
+length-only assertion would also pass for `'world'`. Checking the exact value
+verifies the requirement.
 
 **Structural checks first.** The runner rejects empty tests and looks for
 `expect(` or `assert(` and the target function name. These text checks can
@@ -31,7 +35,7 @@ label on every run for calibration to pass. The report measures judge
 repeatability separately because a judge can be consistently wrong.
 
 **Versioned prompts.** The system prompt lives in `prompts/judge-prompt.md`
-(v3) and `src/judge.ts` loads it from there at runtime, so the prompt file
+and `src/judge.ts` loads it from there at runtime, so the prompt file
 is the single source of truth. When the prompt changes, bump the version,
 note it in the file's changelog, and re-run calibration. The iteration is
 meant to be visible. The runner reads the version from the file's title
@@ -39,8 +43,9 @@ line, so the calibration report always names the prompt that actually ran,
 and the loader accepts any version's markers as long as they match the
 title.
 
-**Held-out examples.** After calibration passes, the runner separately checks
-four examples written after prompt v3 was frozen. The project owner
+**Held-out examples.** The runner evaluates the four held-out examples even when
+calibration has label mismatches. These examples were written after prompt v3
+was frozen. The project owner
 [confirmed the labels](docs/calibration.md#held-out-results) in an assisted
 review before live evaluation. The review was unblinded. Some examples
 closely resemble calibration cases, so evidence for generalization is limited.
@@ -102,17 +107,25 @@ resistance to bias or prompt injection.
 
 ## How to run it
 
+Run the automated tests and structural checks without an API key.
+
 ```bash
-cp .env.example .env   # add your OPENAI_API_KEY
 npm install
-npm run typecheck      # tsc --noEmit
-npm run eval           # full calibration run (3 runs per example)
+npm test
+npm run eval -- --structural-only
 ```
 
-Other useful commands:
+For a live evaluation, add your `OPENAI_API_KEY` to `.env`.
 
 ```bash
-npm run eval -- --structural-only     # no API calls, checks the plumbing
+cp .env.example .env                 # then add your key
+npm run eval                         # calibration and held-out, 3 runs per example
+```
+
+Other useful commands
+
+```bash
+npm run typecheck                    # tsc --noEmit
 npm run eval -- --runs 5              # five runs per example
 npm run eval -- --write-calibration   # also fill in docs/calibration.md
 npm run eval -- --heldout <path>      # use a different held-out dataset
