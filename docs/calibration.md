@@ -175,7 +175,33 @@ metrics coincide. The four held-out examples include close calibration variants
 and provide limited generalization evidence. Repeatability concerns verdicts;
 raw explanation wording varied across some repetitions. Reports identify the
 model alias and prompt version, but do not capture immutable model snapshots or
-prompt/dataset hashes. No additional live evaluation was run to update this document.
+prompt/dataset hashes.
+
+### Final v4 workflow run (2026-12-17)
+
+Prompt v4 ran on `main` (`2a212cc`) with `gpt-4o-mini`, three runs per example,
+and temperature 0. Calibration matched the earlier v4 totals of **22/23 examples**
+on every run and **66/69 verdicts**. `trunc-08` still received three false
+rejections, and `cap-06` still passed all three runs.
+[Live evaluation #5](https://github.com/cafshari/llm-eval-harness/actions/runs/50142079660)
+
+Held-out evaluation continued after calibration failed. **3/4 examples** matched
+their labels on every run, with **11/12 correct verdicts** and **3/4 repeatability**.
+
+| Example | Expected | Observed verdicts |
+| --- | --- | --- |
+| `len-01` | NO | NO, NO, NO |
+| `slug-05` | YES | YES, YES, YES |
+| `pal-03` | NO | NO, NO, NO |
+| `words-03` | YES | YES, NO, YES |
+
+The `words-03` rejection was false because the first assertion checks the exact
+input and output required by the intent, and the second checks a different input
+without contradicting that requirement.
+
+The workflow failed on label mismatches and uploaded both JSON reports in one
+artifact. The archive checksum, verdicts, and counts were verified for both
+reports. Neither dataset had invalid replies or structural failures.
 
 <!-- HELD-OUT RESULTS:BEGIN -->
 
